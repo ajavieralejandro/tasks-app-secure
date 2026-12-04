@@ -60,6 +60,14 @@ public class WebSecurityConfig {
             .sessionManagement((sessionManagement) -> sessionManagement.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .addFilterBefore(new JwtAuthorizationFilter(tokenProvider, authenticationManager(http)), UsernamePasswordAuthenticationFilter.class)
             .authorizeHttpRequests((authorize) -> authorize
+                .requestMatchers(HttpMethod.GET,
+                        "/",
+                        "/index.html",
+                        "/favicon.ico",
+                        "/css/**",
+                        "/js/**",
+                        "/images/**" // cámbialo por /img/** o /assets/** si tu carpeta se llama así
+                ).permitAll()
                 .requestMatchers(HttpMethod.GET,  "/swagger-ui.html").permitAll()
                 .requestMatchers(HttpMethod.GET,  "/swagger-ui/*").permitAll()
                 .requestMatchers(HttpMethod.GET,  "/v3/api-docs/**").permitAll()
