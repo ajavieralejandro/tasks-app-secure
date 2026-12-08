@@ -4,6 +4,7 @@ import com.tasks.business.entities.Project;
 import com.tasks.business.entities.User;
 import com.tasks.business.exceptions.DuplicatedResourceException;
 import com.tasks.business.exceptions.InstanceNotFoundException;
+import com.tasks.business.exceptions.PermissionException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import com.tasks.business.repository.ProjectsRepository;
@@ -16,22 +17,22 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ProjectService {
-    
+
     @Autowired
     private ProjectsRepository projectsRepository;
-    
+
     @Autowired
     private UsersRepository userRepository;
-    
+
     @Transactional
-    public Project create(String name, String description, String username) 
+    public Project create(String name, String description, String username)
             throws DuplicatedResourceException, UsernameNotFoundException {
         Optional<User> user = userRepository.findById(username);
         if(!user.isPresent()) {
             throw new UsernameNotFoundException(MessageFormat.format("User {0} does not exist", username));
         }
         if(projectsRepository.findByName(name) != null) {
-            throw new DuplicatedResourceException("Porject", name, 
+            throw new DuplicatedResourceException("Porject", name,
                 MessageFormat.format("Project ''{0}'' already exists", name));
         }
         Project project = new Project();
@@ -43,17 +44,21 @@ public class ProjectService {
         return projectsRepository.save(project);
     }
 
+    // Changed: added username parameter and ownership check
     @Transactional
-    public Project update(Long projectId, String name, String description) 
-            throws DuplicatedResourceException, InstanceNotFoundException {
+    public Project update(String username, Long projectId, String name, String description)
+            throws DuplicatedResourceException, InstanceNotFoundException, PermissionException {
         Optional<Project> project = projectsRepository.findById(projectId);
         if(!project.isPresent()) {
-            throw new InstanceNotFoundException(projectId, "Project", 
+            throw new InstanceNotFoundException(projectId, "Project",
                     MessageFormat.format("Project {0} does not exist", projectId));
+        }
+        if(!project.get().getAdmin().getUsername().equals(username)) {
+            throw new PermissionException(MessageFormat.format("User {0} is not the owner of project {1}", username, projectId));
         }
         Project anotherProject = projectsRepository.findByName(name);
         if(anotherProject != null && !Objects.equals(anotherProject.getProjectId(), projectId)) {
-            throw new DuplicatedResourceException("Project", name, 
+            throw new DuplicatedResourceException("Project", name,
                 MessageFormat.format("Project ''{0}'' already exists", name));
         }
         project.get().setName(name);
@@ -61,16 +66,20 @@ public class ProjectService {
         project.get().setTimestamp(System.currentTimeMillis());
         return projectsRepository.save(project.get());
     }
-    
+
+    // Changed: added username parameter and ownership check
     @Transactional()
-    public void removeById(Long id) throws InstanceNotFoundException {
+    public void removeById(String username, Long id) throws InstanceNotFoundException, PermissionException {
         Optional<Project> project = projectsRepository.findById(id);
         if(!project.isPresent()) {
             throw new InstanceNotFoundException(id, "Project" , MessageFormat.format("Project {0} does not exist", id));
         }
+        if(!project.get().getAdmin().getUsername().equals(username)) {
+            throw new PermissionException(MessageFormat.format("User {0} is not the owner of project {1}", username, id));
+        }
         projectsRepository.delete(project.get());
     }
-    
+
     @Transactional(readOnly = true)
     public Project findById(Long id) throws InstanceNotFoundException {
         Optional<Project> project = projectsRepository.findById(id);
@@ -79,10 +88,10 @@ public class ProjectService {
         }
         return project.get();
     }
-    
+
     @Transactional(readOnly = true)
     public Iterable<Project> findAll() {
         return projectsRepository.findAll();
     }
-    
+
 }

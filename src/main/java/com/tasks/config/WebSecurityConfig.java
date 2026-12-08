@@ -19,7 +19,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 @EnableWebSecurity
 public class WebSecurityConfig {
-        
+
     @Autowired
     private JwtTokenProvider tokenProvider;
 
@@ -33,7 +33,7 @@ public class WebSecurityConfig {
 
     @Bean
     public AuthenticationProvider authenticationProvider() {
-        
+
         DaoAuthenticationProvider daoAuthenticationProvider = new DaoAuthenticationProvider(passwordEncoder());
         daoAuthenticationProvider.setUserDetailsService(userDetailsService);
 
@@ -60,18 +60,49 @@ public class WebSecurityConfig {
             .sessionManagement((sessionManagement) -> sessionManagement.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .addFilterBefore(new JwtAuthorizationFilter(tokenProvider, authenticationManager(http)), UsernamePasswordAuthenticationFilter.class)
             .authorizeHttpRequests((authorize) -> authorize
+                // Added: static resources, frontend libraries, WebJars, SPA routes, and Swagger UI
                 .requestMatchers(HttpMethod.GET,
                         "/",
                         "/index.html",
                         "/favicon.ico",
+                        "/dashboard/**",
+                        "/application/**",
+                        "/webjars/**",
+                        "/react-libs/**",
+                        "/javascript-libs/**",
                         "/css/**",
                         "/js/**",
-                        "/images/**" // cámbialo por /img/** o /assets/** si tu carpeta se llama así
+                        "/images/**",
+                        "/swagger-ui.html",
+                        "/swagger-ui/**",
+                        "/v3/api-docs/**"
                 ).permitAll()
-                .requestMatchers(HttpMethod.GET,  "/swagger-ui.html").permitAll()
-                .requestMatchers(HttpMethod.GET,  "/swagger-ui/*").permitAll()
-                .requestMatchers(HttpMethod.GET,  "/v3/api-docs/**").permitAll()
-                .anyRequest().permitAll());
+
+                // Added: public REST endpoints (login and read-only access)
+                .requestMatchers(HttpMethod.POST, "/api/login").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/projects", "/api/projects/*", "/api/projects/*/tasks").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/tasks", "/api/tasks/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/comments/*").permitAll()
+
+                // Added: ADMIN-only endpoints (users, projects, tasks management, task state)
+                .requestMatchers(HttpMethod.GET, "/api/users").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/projects").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/projects/*").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/projects/*").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/tasks").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/tasks/*").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/tasks/*").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/tasks/*/changeState").hasRole("ADMIN")
+
+                // Added: USER-only endpoints (task resolution and progress)
+                .requestMatchers(HttpMethod.POST, "/api/tasks/*/changeResolution").hasRole("USER")
+                .requestMatchers(HttpMethod.POST, "/api/tasks/*/changeProgress").hasRole("USER")
+
+                // Added: authenticated users (ADMIN or USER) can add comments
+                .requestMatchers(HttpMethod.POST, "/api/comments").authenticated()
+
+                // Changed: default-deny policy instead of permitAll
+                .anyRequest().denyAll());
 
         return http.build();
 

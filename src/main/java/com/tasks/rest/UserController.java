@@ -60,8 +60,7 @@ public class UserController {
                     )
                 );
         SecurityContextHolder.getContext().setAuthentication(authentication);
-        String token = tokenProvider.generateHs256SignedToken(authentication.getPrincipal())
-        /* 
+String token = tokenProvider.generateHs256SignedToken((UserDetails) authentication.getPrincipal());        /* 
         //Código viejo asociado a la antigua implementación donde solo tenemos dos usuarios : 
         if("user1".equals(credentials.getUsername())) {
             token = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyMSIsImV4cCI6MjMwOTYwNTA5NSwicm9sZXMiOlsiUk9MRV9VU0VSIl19.RqS_3sINVs5NO3nb18v27X1njHlEmJY0Qu_GWsqzpsc";
