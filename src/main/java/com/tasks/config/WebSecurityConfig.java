@@ -63,8 +63,10 @@ public class WebSecurityConfig {
                 // Added: static resources, frontend libraries, WebJars, SPA routes, and Swagger UI
                 .requestMatchers(HttpMethod.GET,
                         "/",
+                        "/error",
                         "/index.html",
                         "/favicon.ico",
+                        "/dashboard",
                         "/dashboard/**",
                         "/application/**",
                         "/webjars/**",
@@ -100,25 +102,6 @@ public class WebSecurityConfig {
 
                 // Added: authenticated users (ADMIN or USER) can add comments
                 .requestMatchers(HttpMethod.POST, "/api/comments").authenticated()
-
-                .requestMatchers(HttpMethod.GET,
-        "/",
-        "/error",
-        "/index.html",
-        "/favicon.ico",
-        "/dashboard",
-        "/dashboard/**",
-        "/application/**",
-        "/webjars/**",
-        "/react-libs/**",
-        "/javascript-libs/**",
-        "/css/**",
-        "/js/**",
-        "/images/**",
-        "/swagger-ui.html",
-        "/swagger-ui/**",
-        "/v3/api-docs/**"
-).permitAll()
 
                 // Changed: default-deny policy instead of permitAll
                 .anyRequest().denyAll());
