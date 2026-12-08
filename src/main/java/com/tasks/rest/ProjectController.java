@@ -6,6 +6,7 @@ import com.tasks.business.entities.Project;
 import com.tasks.business.entities.Task;
 import com.tasks.business.exceptions.DuplicatedResourceException;
 import com.tasks.business.exceptions.InstanceNotFoundException;
+import com.tasks.business.exceptions.PermissionException;
 import com.tasks.rest.dto.ProjectDto;
 import com.tasks.rest.json.ErrorDetailsResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,13 +30,13 @@ import java.security.Principal;
 @RequestMapping("/api")
 @Tag(name = "Projects Management")
 public class ProjectController {
-    
+
     @Autowired
     private ProjectService projectService;
-    
+
     @Autowired
     private TasksService tasksService;
-    
+
     @Operation(summary = "Get all projects")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Successfully retrieved the list of projects",
@@ -45,7 +46,7 @@ public class ProjectController {
     public ResponseEntity<Iterable<Project>> doGetProjects() {
         return ResponseEntity.ok( projectService.findAll());
     }
-    
+
     @Operation(summary = "Find project by id")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Successfully retrieved the project",
@@ -66,54 +67,63 @@ public class ProjectController {
             content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ErrorDetailsResponse.class))})
     })
     @RequestMapping(value = "/projects", method = RequestMethod.POST)
-    public ResponseEntity<?> doCreateProject(Principal principal, @RequestBody ProjectDto project) 
+    public ResponseEntity<?> doCreateProject(Principal principal, @RequestBody ProjectDto project)
             throws DuplicatedResourceException {
         Project newProject = projectService.create(project.getName(), project.getDescription(),
                 principal.getName());
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(newProject.getProjectId()).toUri();
         return ResponseEntity.created(location).body(newProject);
-    } 
-    
+    }
+
+    // Changed: added Principal and PermissionException for ownership validation
     @Operation(summary = "Update project by id", security = {@SecurityRequirement(name = "Bearer")})
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Successfully updated the project",
             content = {@Content(mediaType = "application/json",
                 schema = @Schema(implementation = Project.class))}),
+        @ApiResponse(responseCode = "403", description = "User is not the owner of the project",
+            content = {@Content(mediaType = "application/json",
+                schema = @Schema(implementation = ErrorDetailsResponse.class))}),
         @ApiResponse(responseCode = "404", description = "The project does not exist or there is one with the same name",
             content = {@Content(mediaType = "application/json",
                 schema = @Schema(implementation = ErrorDetailsResponse.class))})
     })
     @RequestMapping(value = "/projects/{id}", method = RequestMethod.PUT)
-    public ResponseEntity<?> doUpdateProject(@PathVariable("id") Long id, @RequestBody ProjectDto project) 
-        throws InstanceNotFoundException, DuplicatedResourceException {        
-        Project updatedProject = projectService.update(id, project.getName(), project.getDescription());
+    public ResponseEntity<?> doUpdateProject(Principal principal, @PathVariable("id") Long id, @RequestBody ProjectDto project)
+        throws InstanceNotFoundException, DuplicatedResourceException, PermissionException {
+        Project updatedProject = projectService.update(principal.getName(), id, project.getName(), project.getDescription());
         return ResponseEntity.ok(updatedProject);
     }
 
+    // Changed: added Principal and PermissionException for ownership validation
     @Operation(summary = "Remove project by id", security = {@SecurityRequirement(name = "Bearer")})
     @ApiResponses(value = {
         @ApiResponse(responseCode = "204", description = "Successfully removed the project"),
+        @ApiResponse(responseCode = "403", description = "User is not the owner of the project",
+            content = {@Content(mediaType = "application/json",
+                schema = @Schema(implementation = ErrorDetailsResponse.class))}),
         @ApiResponse(responseCode = "404", description = "The project does not exist",
             content = {@Content(mediaType = "application/json",
                 schema = @Schema(implementation = ErrorDetailsResponse.class))})
     })
     @RequestMapping(value = "/projects/{id}", method = RequestMethod.DELETE)
-    public ResponseEntity<?> doRemoveProjectById(@PathVariable("id") Long id) throws InstanceNotFoundException {
-        projectService.removeById(id);
+    public ResponseEntity<?> doRemoveProjectById(Principal principal, @PathVariable("id") Long id)
+        throws InstanceNotFoundException, PermissionException {
+        projectService.removeById(principal.getName(), id);
         return new ResponseEntity<>(HttpStatus.NO_CONTENT);
     }
-    
+
     @Operation(summary = "Get project tasks by project id")
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Successfully retrieved the list of project tasks",
             content = {@Content(mediaType = "application/json", array = @ArraySchema(schema = @Schema(implementation = Task.class)))}),
         @ApiResponse(responseCode = "404", description = "The project does not exist",
             content = {@Content(mediaType = "application/json", schema = @Schema(implementation = ErrorDetailsResponse.class))})
-    })    
+    })
     @RequestMapping(value = "/projects/{id}/tasks", method = RequestMethod.GET)
     public ResponseEntity<?> doGetProjectTasksById(@PathVariable("id") Long id) throws InstanceNotFoundException {
         return ResponseEntity.ok(tasksService.findByProjectId(id));
     }
-    
+
 }
